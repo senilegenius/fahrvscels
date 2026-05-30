@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>fahrvscels — °C ↔ °F</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      min-height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-start;
+      background: #0f1117;
+      font-family: 'Helvetica Neue', Arial, sans-serif;
+      color: #e8eaed;
+      padding: 2rem 1.25rem 2rem;
+    }
+
+    h1 {
+      font-size: 0.75rem;
+      font-weight: 400;
+      letter-spacing: 0.25em;
+      text-transform: uppercase;
+      color: #555;
+      margin-bottom: 2rem;
+    }
+
+    /* ── Main layout ─────────────────────────────────────────── */
+    .converter {
+      display: grid;
+      grid-template-columns: 1fr 80px 1fr;
+      grid-template-rows: auto;
+      gap: 0;
+      width: 100%;
+      max-width: 420px;
+      align-items: center;
+    }
+
+    /* ── Temperature readouts ────────────────────────────────── */
+    .temp-block {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0.3rem;
+    }
+
+    .temp-block.celsius    { align-items: flex-start; padding-left: 0.5rem; }
+    .temp-block.fahrenheit { align-items: flex-end;   padding-right: 0.5rem; }
+
+    .label {
+      font-size: 0.62rem;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: #555;
+    }
+
+    .value {
+      font-size: 4.2rem;
+      font-weight: 200;
+      line-height: 1;
+      letter-spacing: -0.03em;
+      transition: color 0.12s ease;
+    }
+
+    .unit {
+      font-size: 1.4rem;
+      font-weight: 300;
+      vertical-align: super;
+    }
+
+    /* ── Vertical slider column ──────────────────────────────── */
+    .slider-col {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      position: relative;
+      height: 500px;
+    }
+
+    .slider-track-bg {
+      position: absolute;
+      top: 0;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 6px;
+      height: 100%;
+      border-radius: 3px;
+      background: linear-gradient(
+        to bottom,
+        #b71c1c,
+        #ef9a9a 30%,
+        #90caf9 70%,
+        #1565c0
+      );
+    }
+
+    input[type=range] {
+      -webkit-appearance: slider-vertical;
+      appearance: slider-vertical;
+      writing-mode: vertical-lr;
+      direction: rtl;
+      width: 56px;
+      height: 100%;
+      background: transparent;
+      cursor: pointer;
+      position: absolute;
+      top: 0;
+      left: 0;
+    }
+
+    input[type=range]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      background: #e8eaed;
+      border: 3px solid #0f1117;
+      box-shadow: 0 0 0 2px #777, 0 4px 14px rgba(0,0,0,0.5);
+    }
+
+    input[type=range]::-webkit-slider-runnable-track {
+      background: transparent;
+      width: 6px;
+    }
+
+    /* Firefox */
+    input[type=range]::-moz-range-thumb {
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      background: #e8eaed;
+      border: 3px solid #0f1117;
+      box-shadow: 0 0 0 2px #777, 0 4px 14px rgba(0,0,0,0.5);
+    }
+    input[type=range]::-moz-range-track { background: transparent; }
+
+    /* ── Tick labels ─────────────────────────────────────────── */
+    .ticks {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+    }
+
+    /* ticks are positioned as % of the 160-degree range (-40 to 120) */
+    .tick {
+      position: absolute;
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .tick::before,
+    .tick::after {
+      content: '';
+      display: block;
+      width: 8px;
+      height: 1px;
+      background: #444;
+    }
+
+    .tick-label {
+      font-size: 0.58rem;
+      letter-spacing: 0.05em;
+      color: #555;
+      white-space: nowrap;
+      position: absolute;
+      /* placed by JS */
+    }
+
+    /* ── Context pills ───────────────────────────────────────── */
+    .contexts {
+      margin-top: 2rem;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 0.6rem;
+      width: 100%;
+      max-width: 380px;
+    }
+
+    .ctx-pill {
+      background: #1c1e26;
+      border-radius: 999px;
+      padding: 0.4rem 0.9rem;
+      font-size: 0.72rem;
+      color: #666;
+      border: 1px solid #2a2d3a;
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s, color 0.15s;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .ctx-pill:active,
+    .ctx-pill.active {
+      color: #ccc;
+      border-color: #4a4e62;
+      background: #252830;
+    }
+  </style>
+</head>
+<body>
+
+<h1>fahrvscels</h1>
+
+<div class="converter">
+  <!-- Celsius (left) -->
+  <div class="temp-block celsius">
+    <div class="label">Celsius</div>
+    <div class="value" id="c-val">22<span class="unit">°C</span></div>
+  </div>
+
+  <!-- Vertical slider (center) -->
+  <div class="slider-col" id="slider-col">
+    <div class="slider-track-bg"></div>
+    <div class="ticks" id="ticks"></div>
+    <input type="range" id="slider" min="-40" max="120" value="22" step="1" />
+  </div>
+
+  <!-- Fahrenheit (right) -->
+  <div class="temp-block fahrenheit">
+    <div class="label">Fahrenheit</div>
+    <div class="value" id="f-val">72<span class="unit">°F</span></div>
+  </div>
+</div>
+
+<div class="contexts" id="ctx-pills"></div>
+
+<script>
+  const slider   = document.getElementById('slider');
+  const cVal     = document.getElementById('c-val');
+  const fVal     = document.getElementById('f-val');
+  const ctxPills = document.getElementById('ctx-pills');
+  const ticksEl  = document.getElementById('ticks');
+
+  const MIN = -40, MAX = 120, RANGE = MAX - MIN;
+
+  // ── Ticks ──────────────────────────────────────────────────────
+  const tickDefs = [
+    { c: -40, label: '−40' },
+    { c:   0, label: '0° freeze' },
+    { c:  20, label: '20° room' },
+    { c:  37, label: '37° body' },
+    { c: 100, label: '100° boil' },
+  ];
+
+  tickDefs.forEach(t => {
+    // slider top = MAX, bottom = MIN (range is inverted visually)
+    const pct = (MAX - t.c) / RANGE * 100;
+    const wrap = document.createElement('div');
+    wrap.className = 'tick';
+    wrap.style.top = pct + '%';
+
+    const lbl = document.createElement('span');
+    lbl.className = 'tick-label';
+    lbl.textContent = t.label;
+    // left-align labels so their left edge sits 14px right of the slider center
+    lbl.style.left = 'calc(50% + 14px)';
+    lbl.style.textAlign = 'left';
+    wrap.appendChild(lbl);
+    ticksEl.appendChild(wrap);
+  });
+
+  // ── Context pills ──────────────────────────────────────────────
+  const contexts = [
+    { label: '❄️ Freezing', c: 0 },
+    { label: '🧊 Fridge',   c: 4 },
+    { label: '🌤 Mild',     c: 18 },
+    { label: '☀️ Warm',     c: 28 },
+    { label: '🌡 Body',     c: 37 },
+    { label: '🔥 Boiling',  c: 100 },
+  ];
+
+  contexts.forEach(ctx => {
+    const pill = document.createElement('div');
+    pill.className = 'ctx-pill';
+    pill.textContent = ctx.label;
+    pill.addEventListener('click', () => { slider.value = ctx.c; update(); });
+    ctxPills.appendChild(pill);
+  });
+
+  // ── Color interpolation ────────────────────────────────────────
+  // t = 0 (cold, -40°C) → 1 (hot, 120°C)
+  // Celsius blue: light at cold, dark/rich at hot
+  // Fahrenheit red: light at cold, dark/rich at hot
+
+  function lerp(a, b, t) { return Math.round(a + (b - a) * t); }
+
+  function celsiusColor(t) {
+    // cold: pale sky #b3d9f5  →  hot: deep navy #0d47a1
+    const r = lerp(179, 13, t);
+    const g = lerp(217, 71, t);
+    const b = lerp(245, 161, t);
+    return `rgb(${r},${g},${b})`;
+  }
+
+  function fahrenheitColor(t) {
+    // cold: pale rose #ffd0cc  →  hot: deep crimson #880e0e
+    const r = lerp(255, 136, t);
+    const g = lerp(208, 14, t);
+    const b = lerp(204, 14, t);
+    return `rgb(${r},${g},${b})`;
+  }
+
+  // ── Update ─────────────────────────────────────────────────────
+  function update() {
+    const c = parseInt(slider.value);
+    const f = Math.round(c * 9/5 + 32);
+    const t = (c - MIN) / RANGE;   // 0 = coldest, 1 = hottest
+
+    cVal.innerHTML = `${c}<span class="unit">°C</span>`;
+    fVal.innerHTML = `${f}<span class="unit">°F</span>`;
+
+    cVal.style.color = celsiusColor(t);
+    fVal.style.color = fahrenheitColor(t);
+
+    // pills
+    ctxPills.querySelectorAll('.ctx-pill').forEach((p, i) => {
+      p.classList.toggle('active', contexts[i].c === c);
+    });
+  }
+
+  slider.addEventListener('input', update);
+  update();
+</script>
+
+</body>
+</html>
